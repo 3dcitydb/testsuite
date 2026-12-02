@@ -15,7 +15,8 @@
 #              is not defined, so only counts are checked), --commit
 #   DL08-DL09  -M invalid, -T (validity at a point in time)
 #   DL10  -m delete removes the addresses of deleted buildings
-#   DL11  --index-mode drop_create
+#   DL11  delete rejects --index-mode (removed from the delete command,
+#         import still has it, see IM15)
 #   DL12  terminating a terminated feature again changes nothing
 
 set -e
@@ -113,10 +114,9 @@ assert_equals 3 "$(db_query "SELECT count(*) FROM address;")" "DL10: deleting ro
 run_delete -m delete -t bldg:Building -f "core:objectId = 'BLDG_CQL2_02'"
 assert_equals 2 "$(db_query "SELECT count(*) FROM address;")" "DL10: deleting a building removes its address"
 
-run_delete -m delete --index-mode drop_create -t bldg:Building -f "core:objectId = 'BLDG_CQL2_03'"
-assert_equals 1 "$(db_query "SELECT count(*) FROM pg_indexes WHERE schemaname = 'citydb' AND indexname = 'feature_envelope_spx';")" \
-  "DL11: indexes exist after --index-mode drop_create"
-assert_equals 0 "$(db_query "SELECT count(*) FROM feature WHERE objectid = 'BLDG_CQL2_03';")" "DL11: building deleted"
+assert_fails_with "'--index-mode'" "DL11: delete rejects --index-mode" \
+  citydb --config "$CFG" delete -m delete --index-mode drop_create -t bldg:Building -f "core:objectId = 'BLDG_CQL2_03'"
+assert_equals 1 "$(db_query "SELECT count(*) FROM feature WHERE objectid = 'BLDG_CQL2_03';")" "DL11: rejected delete keeps the building"
 
 run_delete -t bldg:Building -f "core:objectId = 'BLDG_CQL2_04'" --termination-date=2025-01-01
 run_delete -t bldg:Building -f "core:objectId = 'BLDG_CQL2_04'" --termination-date=2025-06-01
